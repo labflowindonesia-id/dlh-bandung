@@ -35,7 +35,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { Plus, Search, TestTubes, Eye, Edit, Trash2, Loader2, RefreshCw, Upload, X } from "lucide-react"
 import { StockStatus } from "@/types"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetch, useFetchPaginated, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface Standard {
     id: string
@@ -76,7 +77,7 @@ const initialFormData = {
 
 export default function StandardsPage() {
     const router = useRouter()
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
@@ -90,8 +91,8 @@ export default function StandardsPage() {
     const [isUploading, setIsUploading] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
-    // Fetch standards from API
-    const { data, isLoading, error, refetch } = useFetch<{ standards: Standard[] }>("/api/inventory/standards")
+    // Fetch standards from API with pagination
+    const { data, pagination, isLoading, error, refetch, setPage, setSearch, currentPage } = useFetchPaginated<Standard>("/api/inventory/standards")
 
     // Create mutation
     const createMutation = useMutation<Standard, typeof formData>(
@@ -232,14 +233,18 @@ export default function StandardsPage() {
         }
     }
 
-    const standards = data?.standards || []
+    const standards = data || []
 
+    // Apply client-side status filter only (search is handled by API)
     const filteredStandards = standards.filter((standard) => {
-        const matchesSearch = standard.standardName.toLowerCase().includes(search.toLowerCase()) ||
-            (standard.casNumber?.includes(search) ?? false)
         const matchesStatus = statusFilter === "all" || standard.status === statusFilter
-        return matchesSearch && matchesStatus
+        return matchesStatus
     })
+
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+    }
 
     // Form fields JSX - inlined to prevent focus loss on re-render
     const formFieldsContent = (
@@ -521,8 +526,8 @@ export default function StandardsPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari standard atau CAS number..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -594,6 +599,18 @@ export default function StandardsPage() {
                     <TestTubes className="h-12 w-12 text-muted-foreground/50 mb-4" />
                     <p className="text-muted-foreground">Tidak ada standard stock ditemukan</p>
                 </div>
+            )}
+
+            {/* Pagination */}
+            {pagination && pagination.totalPages > 0 && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
             )}
         </div>
     )

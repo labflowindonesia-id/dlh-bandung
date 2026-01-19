@@ -4,6 +4,11 @@ import { reagentService } from '@/lib/services';
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url);
+
+        // Pagination params
+        const page = parseInt(searchParams.get('page') || '1');
+        const limit = parseInt(searchParams.get('limit') || '20');
+
         const filters = {
             search: searchParams.get('search') || undefined,
             status: searchParams.get('status') || undefined,
@@ -11,7 +16,22 @@ export async function GET(request: NextRequest) {
         };
 
         const reagents = await reagentService.getAll(filters);
-        return NextResponse.json({ reagents });
+
+        // Calculate pagination
+        const totalCount = reagents.length;
+        const totalPages = Math.ceil(totalCount / limit);
+        const startIndex = (page - 1) * limit;
+        const paginatedData = reagents.slice(startIndex, startIndex + limit);
+
+        return NextResponse.json({
+            data: paginatedData,
+            pagination: {
+                page,
+                limit,
+                totalCount,
+                totalPages,
+            }
+        });
     } catch (error) {
         console.error('Get reagents API error:', error);
         return NextResponse.json(

@@ -3,8 +3,15 @@ import { db, schema } from '@/lib/db';
 import { desc } from 'drizzle-orm';
 import { createClient } from '@/lib/supabase/server';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
     try {
+        const { searchParams } = new URL(request.url);
+
+        // Pagination params
+        const page = parseInt(searchParams.get('page') || '1');
+        const limit = parseInt(searchParams.get('limit') || '20');
+        const search = searchParams.get('search') || '';
+
         const logs = await db.query.maintenanceLogs.findMany({
             orderBy: desc(schema.maintenanceLogs.maintenanceDate),
             with: {
@@ -14,14 +21,39 @@ export async function GET() {
         });
 
         // Transform to include instrument name and performer name
-        const logsWithDetails = logs.map(log => ({
+        let logsWithDetails = logs.map(log => ({
             ...log,
             instrumentName: log.instrument?.name || 'Unknown',
             instrumentLocation: log.instrument?.location || 'Unknown',
             performedByName: log.performedByUser?.fullName || 'Unknown',
         }));
 
-        return NextResponse.json({ logs: logsWithDetails });
+        // Apply search filter
+        if (search) {
+            const searchLower = search.toLowerCase();
+            logsWithDetails = logsWithDetails.filter(log =>
+                log.instrumentName.toLowerCase().includes(searchLower) ||
+                log.performedByName.toLowerCase().includes(searchLower) ||
+                log.issueDescription?.toLowerCase().includes(searchLower) ||
+                log.maintenanceActions?.toLowerCase().includes(searchLower)
+            );
+        }
+
+        // Calculate pagination
+        const totalCount = logsWithDetails.length;
+        const totalPages = Math.ceil(totalCount / limit);
+        const startIndex = (page - 1) * limit;
+        const paginatedData = logsWithDetails.slice(startIndex, startIndex + limit);
+
+        return NextResponse.json({
+            data: paginatedData,
+            pagination: {
+                page,
+                limit,
+                totalCount,
+                totalPages,
+            }
+        });
     } catch (error) {
         console.error('Get maintenance logs API error:', error);
         return NextResponse.json(

@@ -206,7 +206,7 @@ sequenceDiagram
 ```
 
 ### Poin Penting:
-1. **Username-based login**: Email diformat sebagai `username@labmania.local`
+1. **Username-based login**: Email diformat sebagai `username@dlhbandung.local`
 2. **Role validation**: Role dipilih saat login harus match dengan database
 3. **Session management**: Menggunakan Supabase SSR untuk cookie-based sessions
 4. **Middleware protection**: Semua routes dilindungi middleware kecuali `/login` dan `/api/auth`

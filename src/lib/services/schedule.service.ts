@@ -141,6 +141,10 @@ class ScheduleService {
                     instrumentId: inst.id,
                     location: inst.location,
                     description: `Jadwal kalibrasi ${inst.name}`,
+                    planStatus: 'planned',
+                    actualDate: null,
+                    calibrationLogId: null,
+                    cancelReason: null,
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 });
@@ -157,6 +161,10 @@ class ScheduleService {
                 instrumentId: null,
                 location: null,
                 description: `${chem.name} mendekati tanggal kadaluarsa`,
+                planStatus: null,
+                actualDate: null,
+                calibrationLogId: null,
+                cancelReason: null,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             });
@@ -172,6 +180,10 @@ class ScheduleService {
                 instrumentId: log.instrumentId,
                 location: log.instrument?.location || null,
                 description: log.maintenanceActions || `Maintenance ${log.maintenanceType}`,
+                planStatus: null,
+                actualDate: null,
+                calibrationLogId: null,
+                cancelReason: null,
                 createdAt: log.createdAt,
                 updatedAt: log.updatedAt,
             });
@@ -187,6 +199,10 @@ class ScheduleService {
                 instrumentId: null,
                 location: null,
                 description: `Pesanan ${order.orderNumber} - ${order.status}`,
+                planStatus: null,
+                actualDate: null,
+                calibrationLogId: null,
+                cancelReason: null,
                 createdAt: order.createdAt,
                 updatedAt: order.updatedAt,
             });

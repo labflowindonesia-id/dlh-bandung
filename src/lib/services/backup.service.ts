@@ -54,7 +54,7 @@ class BackupService {
         const zip = new AdmZip();
         const results: TableBackupResult[] = [];
         const dateStr = format(new Date(), 'yyyy-MM-dd');
-        const filename = `labmania_backup_${dateStr}.zip`;
+        const filename = `dlh_bandung_backup_${dateStr}.zip`;
 
         // Define tables to backup
         const tablesToBackup = [

@@ -4,6 +4,11 @@ import { itemService } from '@/lib/services';
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url);
+
+        // Pagination params
+        const page = parseInt(searchParams.get('page') || '1');
+        const limit = parseInt(searchParams.get('limit') || '20');
+
         const filters = {
             search: searchParams.get('search') || undefined,
             category: searchParams.get('category') || undefined,
@@ -11,7 +16,22 @@ export async function GET(request: NextRequest) {
         };
 
         const items = await itemService.getAll(filters);
-        return NextResponse.json({ items });
+
+        // Calculate pagination
+        const totalCount = items.length;
+        const totalPages = Math.ceil(totalCount / limit);
+        const startIndex = (page - 1) * limit;
+        const paginatedData = items.slice(startIndex, startIndex + limit);
+
+        return NextResponse.json({
+            data: paginatedData,
+            pagination: {
+                page,
+                limit,
+                totalCount,
+                totalPages,
+            }
+        });
     } catch (error) {
         console.error('Items GET error:', error);
         return NextResponse.json(

@@ -4,10 +4,40 @@ import { orderService, authService } from '@/lib/services';
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url);
+
+        // Pagination params
+        const page = parseInt(searchParams.get('page') || '1');
+        const limit = parseInt(searchParams.get('limit') || '20');
+        const search = searchParams.get('search') || '';
+
         const status = searchParams.get('status') || undefined;
 
-        const orders = await orderService.getAll(status);
-        return NextResponse.json({ data: orders });
+        let orders = await orderService.getAll(status);
+
+        // Apply search filter
+        if (search) {
+            const searchLower = search.toLowerCase();
+            orders = orders.filter(order =>
+                order.orderNumber.toLowerCase().includes(searchLower) ||
+                order.orderedByUser?.fullName?.toLowerCase().includes(searchLower)
+            );
+        }
+
+        // Calculate pagination
+        const totalCount = orders.length;
+        const totalPages = Math.ceil(totalCount / limit);
+        const startIndex = (page - 1) * limit;
+        const paginatedData = orders.slice(startIndex, startIndex + limit);
+
+        return NextResponse.json({
+            data: paginatedData,
+            pagination: {
+                page,
+                limit,
+                totalCount,
+                totalPages,
+            }
+        });
     } catch (error) {
         console.error('Get orders API error:', error);
         return NextResponse.json(

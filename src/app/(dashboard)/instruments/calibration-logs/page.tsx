@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -41,7 +42,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Plus, Search, FileText, Pencil, Trash2, Download, Loader2, RefreshCw, Upload } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetchPaginated, useFetch, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
+import { UncertaintyAccordion, type UncertaintyLine } from "@/components/instruments/uncertainty-accordion"
 
 interface CalibrationLog {
     id: string
@@ -53,6 +56,7 @@ interface CalibrationLog {
     calibratorPhone: string | null
     notes: string | null
     jobReportDocument: string | null
+    uSummaryText: string | null
 }
 
 interface InstrumentOption {
@@ -62,7 +66,7 @@ interface InstrumentOption {
 }
 
 export default function CalibrationLogsPage() {
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [typeFilter, setTypeFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
@@ -91,14 +95,17 @@ export default function CalibrationLogsPage() {
     const [isUploading, setIsUploading] = useState(false)
     const [isEditUploading, setIsEditUploading] = useState(false)
 
-    // Fetch calibration logs from API
-    const { data, isLoading, error, refetch } = useFetch<{ logs: CalibrationLog[] }>("/api/instruments/calibration")
+    // Uncertainty lines state
+    const [uncertaintyLines, setUncertaintyLines] = useState<UncertaintyLine[]>([])
 
-    // Fetch instruments for dropdown
-    const { data: instrumentsData } = useFetch<{ instruments: InstrumentOption[] }>("/api/instruments")
+    // Fetch calibration logs from API with pagination
+    const { data, pagination, isLoading, error, setPage, setSearch, refetch } = useFetchPaginated<CalibrationLog>("/api/instruments/calibration")
 
-    // Create mutation
-    const createMutation = useMutation<CalibrationLog, typeof formData>(
+    // Fetch instruments for dropdown (no pagination needed)
+    const { data: instrumentsData } = useFetch<{ data: { id: string; name: string; assetType: string }[] }>("/api/instruments")
+
+    // Create mutation - use 'any' for body since we extend with uncertaintyLines
+    const createMutation = useMutation<CalibrationLog, Record<string, unknown>>(
         "/api/instruments/calibration",
         "POST",
         {
@@ -112,6 +119,7 @@ export default function CalibrationLogsPage() {
                     notes: "",
                     jobReportDocument: "",
                 })
+                setUncertaintyLines([])
                 refetch()
             }
         }
@@ -147,7 +155,20 @@ export default function CalibrationLogsPage() {
         if (!formData.instrumentId || !formData.performedDate) {
             return
         }
-        await createMutation.mutate(formData)
+
+        // Prepare uncertainty lines for API
+        const uncertaintyPayload = uncertaintyLines.map(line => ({
+            instrumentParameterId: line.instrumentParameterId,
+            setpointValue: line.setpointValue,
+            setpointUnit: line.setpointUnit,
+            uValue: line.uValue,
+            uUnit: line.uUnit,
+        }))
+
+        await createMutation.mutate({
+            ...formData,
+            uncertaintyLines: uncertaintyPayload,
+        })
     }
 
     const handleEdit = (log: CalibrationLog) => {
@@ -178,15 +199,21 @@ export default function CalibrationLogsPage() {
         await deleteMutation.mutate(undefined)
     }
 
-    const logs = data?.logs || []
-    const instruments = instrumentsData?.instruments || []
+    const logs = data || []
+    const instruments = instrumentsData?.data || []
 
+    // Client-side filtering for type only (search is handled server-side)
     const filteredLogs = logs.filter((log) => {
-        const matchesSearch = log.instrumentName.toLowerCase().includes(search.toLowerCase()) ||
-            (log.calibratorName?.toLowerCase().includes(search.toLowerCase()) ?? false)
         const matchesType = typeFilter === "all" || log.assetType === typeFilter
-        return matchesSearch && matchesType
+        return matchesType
     })
+
+    // Handle search change
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+        setPage(1)
+    }
 
     // Loading state
     if (isLoading) {
@@ -228,7 +255,7 @@ export default function CalibrationLogsPage() {
                             Input Kalibrasi
                         </Button>
                     </DialogTrigger>
-                    <DialogContent className="max-w-2xl">
+                    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
                             <DialogTitle>Input Log Kalibrasi</DialogTitle>
                             <DialogDescription>
@@ -339,6 +366,15 @@ export default function CalibrationLogsPage() {
                                 </div>
                                 <p className="text-xs text-muted-foreground">Format: PDF, DOC, DOCX (max 10MB)</p>
                             </div>
+
+                            {/* Uncertainty Accordion */}
+                            <UncertaintyAccordion
+                                instrumentId={formData.instrumentId}
+                                lines={uncertaintyLines}
+                                onLinesChange={setUncertaintyLines}
+                                disabled={createMutation.isLoading}
+                            />
+
                             {createMutation.error && (
                                 <p className="text-sm text-destructive">{createMutation.error}</p>
                             )}
@@ -362,8 +398,8 @@ export default function CalibrationLogsPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari instrumen atau teknisi..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -388,8 +424,7 @@ export default function CalibrationLogsPage() {
                             <TableHead>Nama Alat</TableHead>
                             <TableHead>Tipe</TableHead>
                             <TableHead>Pengkalibrasi</TableHead>
-                            <TableHead>No HP</TableHead>
-                            <TableHead>Catatan</TableHead>
+                            <TableHead>U (k=2)</TableHead>
                             <TableHead>Dokumen</TableHead>
                             <TableHead className="text-right">Aksi</TableHead>
                         </TableRow>
@@ -405,8 +440,17 @@ export default function CalibrationLogsPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell>{log.calibratorName || "-"}</TableCell>
-                                <TableCell>{log.calibratorPhone || "-"}</TableCell>
-                                <TableCell className="max-w-[200px] truncate">{log.notes || "-"}</TableCell>
+                                <TableCell className="max-w-[150px]" title={log.uSummaryText || undefined}>
+                                    {log.uSummaryText ? (
+                                        <span className="truncate block text-xs">
+                                            {log.uSummaryText.length > 30
+                                                ? log.uSummaryText.substring(0, 30) + "..."
+                                                : log.uSummaryText}
+                                        </span>
+                                    ) : (
+                                        <span className="text-muted-foreground">—</span>
+                                    )}
+                                </TableCell>
                                 <TableCell>
                                     {log.jobReportDocument && (
                                         <Button variant="ghost" size="sm" asChild>
@@ -440,9 +484,21 @@ export default function CalibrationLogsPage() {
                 </div>
             )}
 
+            {/* Pagination */}
+            {pagination.totalCount > 0 && (
+                <Pagination
+                    currentPage={pagination.page}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
+            )}
+
             {/* Edit Dialog */}
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-                <DialogContent className="max-w-2xl">
+                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Edit Log Kalibrasi</DialogTitle>
                         <DialogDescription>
@@ -462,7 +518,12 @@ export default function CalibrationLogsPage() {
                             </div>
                             <div className="space-y-2">
                                 <Label>Nama Alat</Label>
-                                <Input value={selectedLog?.instrumentName || ""} disabled />
+                                <div className="flex items-center gap-2">
+                                    <Input value={selectedLog?.instrumentName || ""} disabled className="flex-1" />
+                                    <Link href={`/instruments/database/${selectedLog?.instrumentId}`}>
+                                        <Button variant="outline" size="sm">Detail</Button>
+                                    </Link>
+                                </div>
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
@@ -539,6 +600,18 @@ export default function CalibrationLogsPage() {
                             </div>
                             <p className="text-xs text-muted-foreground">Format: PDF, DOC, DOCX (max 10MB)</p>
                         </div>
+
+                        {/* Uncertainty Info */}
+                        {selectedLog?.uSummaryText && (
+                            <div className="p-3 bg-muted/50 rounded-md space-y-1">
+                                <p className="text-sm font-medium">U Terakhir (k=2)</p>
+                                <p className="text-sm">{selectedLog.uSummaryText}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Untuk edit uncertainty, buka <Link href={`/instruments/database/${selectedLog?.instrumentId}`} className="text-primary underline">halaman detail instrumen</Link>
+                                </p>
+                            </div>
+                        )}
+
                         {updateMutation.error && (
                             <p className="text-sm text-destructive">{updateMutation.error}</p>
                         )}

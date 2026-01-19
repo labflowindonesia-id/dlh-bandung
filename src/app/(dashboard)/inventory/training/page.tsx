@@ -42,7 +42,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { GraduationCap, Play, Users, CheckCircle2, XCircle, AlertTriangle, Loader2, RefreshCw, Plus, Trash2 } from "lucide-react"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetch, useFetchPaginated, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface TrainingSetItem {
     id: string
@@ -89,8 +90,8 @@ export default function TrainingPage() {
     const [warehouseOptions, setWarehouseOptions] = useState<Record<string, { id: string; name: string; unit: string }[]>>({})
     const [loadingOptions, setLoadingOptions] = useState<Record<string, boolean>>({})
 
-    // Fetch training sets from API
-    const { data, isLoading, error, refetch } = useFetch<{ trainingSets: TrainingSet[] }>("/api/inventory/training")
+    // Fetch training sets from API with pagination
+    const { data, pagination, isLoading, error, refetch, setPage, currentPage } = useFetchPaginated<TrainingSet>("/api/inventory/training")
 
     // Create training set mutation
     const createTraining = useMutation<TrainingSet, { trainingName: string; participantsPerSet: number; items: typeof newItems }>(
@@ -182,7 +183,7 @@ export default function TrainingPage() {
         }
     }
 
-    const trainingSets = data?.trainingSets || []
+    const trainingSets = data || []
 
     const handleCheckStock = async () => {
         if (!selectedTraining || !participants) return
@@ -568,6 +569,18 @@ export default function TrainingPage() {
                     )}
                 </CardContent>
             </Card>
+
+            {/* Pagination */}
+            {pagination && pagination.totalPages > 0 && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
+            )}
 
             {/* Stock Check Dialog */}
             <Dialog open={isCheckDialogOpen} onOpenChange={setIsCheckDialogOpen}>

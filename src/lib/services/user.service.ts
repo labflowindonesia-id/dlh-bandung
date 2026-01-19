@@ -62,7 +62,7 @@ class UserService {
             }
 
             // Create email from username for Supabase Auth
-            const email = `${username.toLowerCase()}@labmania.local`;
+            const email = `${username.toLowerCase()}@dlhbandung.local`;
 
             // Get admin Supabase client (uses service role key)
             const supabase = createAdminClient();

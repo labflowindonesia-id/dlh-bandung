@@ -43,7 +43,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Plus, Search, Wrench, Pencil, Trash2, CheckCircle2, Clock, AlertCircle, Loader2, RefreshCw } from "lucide-react"
 import { MaintenanceStatus, MaintenanceType } from "@/types"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetchPaginated, useFetch, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface MaintenanceLog {
     id: string
@@ -74,11 +75,11 @@ const statusConfig: Record<MaintenanceStatus, { label: string; variant: "default
 const typeConfig: Record<MaintenanceType, { label: string; color: string }> = {
     corrective: { label: "Korektif", color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
     preventive: { label: "Preventif", color: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200" },
-    inspection: { label: "Inspeksi", color: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200" },
+    inspection: { label: "Uji Kinerja", color: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200" },
 }
 
 export default function MaintenancePage() {
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [typeFilter, setTypeFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -106,11 +107,11 @@ export default function MaintenancePage() {
         status: "pending" as MaintenanceStatus,
     })
 
-    // Fetch maintenance logs from API
-    const { data, isLoading, error, refetch } = useFetch<{ logs: MaintenanceLog[] }>("/api/instruments/maintenance")
+    // Fetch maintenance logs from API with pagination
+    const { data, pagination, isLoading, error, setPage, setSearch, refetch } = useFetchPaginated<MaintenanceLog>("/api/instruments/maintenance")
 
-    // Fetch instruments for dropdown
-    const { data: instrumentsData } = useFetch<{ instruments: InstrumentOption[] }>("/api/instruments")
+    // Fetch instruments for dropdown (no pagination needed)
+    const { data: instrumentsData } = useFetch<{ data: InstrumentOption[] }>("/api/instruments")
 
     // Create mutation
     const createMutation = useMutation<MaintenanceLog, typeof formData>(
@@ -194,15 +195,22 @@ export default function MaintenancePage() {
         await deleteMutation.mutate(undefined)
     }
 
-    const logs = data?.logs || []
-    const instruments = instrumentsData?.instruments || []
+    const logs = data || []
+    const instruments = instrumentsData?.data || []
 
+    // Client-side filtering for status and type only (search is handled server-side)
     const filteredLogs = logs.filter((log) => {
-        const matchesSearch = log.instrumentName.toLowerCase().includes(search.toLowerCase())
         const matchesStatus = statusFilter === "all" || log.status === statusFilter
         const matchesType = typeFilter === "all" || log.maintenanceType === typeFilter
-        return matchesSearch && matchesStatus && matchesType
+        return matchesStatus && matchesType
     })
+
+    // Handle search change
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+        setPage(1)
+    }
 
     // Stats
     const completedCount = logs.filter(l => l.status === "completed").length
@@ -288,7 +296,7 @@ export default function MaintenancePage() {
                                         <SelectContent>
                                             <SelectItem value="corrective">Korektif</SelectItem>
                                             <SelectItem value="preventive">Preventif</SelectItem>
-                                            <SelectItem value="inspection">Inspeksi</SelectItem>
+                                            <SelectItem value="inspection">Uji Kinerja</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -324,7 +332,7 @@ export default function MaintenancePage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="actions">Tindakan Maintenance</Label>
+                                <Label htmlFor="actions">Tindakan</Label>
                                 <Textarea
                                     id="actions"
                                     placeholder="Jelaskan tindakan yang dilakukan"
@@ -403,8 +411,8 @@ export default function MaintenancePage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari instrumen..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -488,6 +496,18 @@ export default function MaintenancePage() {
                 </div>
             )}
 
+            {/* Pagination */}
+            {pagination.totalCount > 0 && (
+                <Pagination
+                    currentPage={pagination.page}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
+            )}
+
             {/* Edit Dialog */}
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent className="max-w-2xl">
@@ -515,7 +535,7 @@ export default function MaintenancePage() {
                                     <SelectContent>
                                         <SelectItem value="corrective">Korektif</SelectItem>
                                         <SelectItem value="preventive">Preventif</SelectItem>
-                                        <SelectItem value="inspection">Inspeksi</SelectItem>
+                                        <SelectItem value="inspection">Uji Kinerja</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -558,7 +578,7 @@ export default function MaintenancePage() {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="edit-actions">Tindakan Maintenance</Label>
+                            <Label htmlFor="edit-actions">Tindakan</Label>
                             <Textarea
                                 id="edit-actions"
                                 placeholder="Jelaskan tindakan yang dilakukan"

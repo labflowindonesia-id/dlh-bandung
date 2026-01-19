@@ -49,8 +49,8 @@ class AuthService {
             }
 
             // Step 3: Authenticate with Supabase
-            // Note: We store email in format: username@labmania.local for internal auth
-            const email = `${username.toLowerCase()}@labmania.local`;
+            // Note: We store email in format: username@dlhbandung.local for internal auth
+            const email = `${username.toLowerCase()}@dlhbandung.local`;
 
             const supabase = await createClient();
             const { data, error } = await supabase.auth.signInWithPassword({

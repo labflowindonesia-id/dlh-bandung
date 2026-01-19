@@ -41,7 +41,8 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { WarehouseItemStatus } from "@/types"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetch, useFetchPaginated, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface WarehouseChemical {
     id: string
@@ -81,7 +82,7 @@ const receivedByOptions = [
 ]
 
 export default function WarehouseChemicalsPage() {
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [typeFilter, setTypeFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -130,8 +131,8 @@ export default function WarehouseChemicalsPage() {
         fetchCatalogs()
     }, [])
 
-    // Fetch warehouse chemicals from API
-    const { data: chemicals, isLoading, error, refetch } = useFetch<WarehouseChemical[]>("/api/inventory/warehouse-chemicals")
+    // Fetch warehouse chemicals from API with pagination
+    const { data: chemicals, pagination, isLoading, error, refetch, setPage, setSearch, currentPage } = useFetchPaginated<WarehouseChemical>("/api/inventory/warehouse-chemicals")
 
     // Create mutation
     const createChemical = useMutation<WarehouseChemical, object>(
@@ -198,12 +199,17 @@ export default function WarehouseChemicalsPage() {
         }
     }
 
+    // Apply client-side filters only (search is handled by API)
     const filteredItems = (chemicals || []).filter((item) => {
-        const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase())
         const matchesStatus = statusFilter === "all" || item.status === statusFilter
         const matchesType = typeFilter === "all" || item.catalogType === typeFilter
-        return matchesSearch && matchesStatus && matchesType
+        return matchesStatus && matchesType
     })
+
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+    }
 
     // Loading state
     if (isLoading) {
@@ -380,8 +386,8 @@ export default function WarehouseChemicalsPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari nama item..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -483,6 +489,18 @@ export default function WarehouseChemicalsPage() {
                     </div>
                 )
             }
+
+            {/* Pagination */}
+            {pagination && pagination.totalPages > 0 && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
+            )}
 
             {/* Delete Confirmation Dialog */}
             <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>

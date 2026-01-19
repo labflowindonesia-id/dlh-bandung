@@ -40,7 +40,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { Plus, Search, Microscope, ChevronDown, Trash2, Calendar, Eye, Loader2, RefreshCw, Image, X } from "lucide-react"
 import { InstrumentStatus, AssetType } from "@/types"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetchPaginated, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface Instrument {
     id: string
@@ -70,7 +71,7 @@ const statusConfig: Record<InstrumentStatus, { label: string; variant: "default"
 }
 
 export default function InstrumentDatabasePage() {
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [typeFilter, setTypeFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -131,8 +132,8 @@ export default function InstrumentDatabasePage() {
         setFormData((prev) => ({ ...prev, photo: "" }))
     }
 
-    // Fetch instruments from API
-    const { data, isLoading, error, refetch } = useFetch<{ instruments: Instrument[] }>("/api/instruments")
+    // Fetch instruments from API with pagination
+    const { data, pagination, isLoading, error, setPage, setSearch, refetch } = useFetchPaginated<Instrument>("/api/instruments")
 
     // Create mutation
     const createMutation = useMutation<Instrument, typeof formData>(
@@ -185,15 +186,21 @@ export default function InstrumentDatabasePage() {
         }
     }
 
-    const instruments = data?.instruments || []
+    const instruments = data || []
 
+    // Client-side filtering for status and type (search is handled server-side)
     const filteredInstruments = instruments.filter((inst) => {
-        const matchesSearch = inst.name.toLowerCase().includes(search.toLowerCase()) ||
-            (inst.brand?.toLowerCase().includes(search.toLowerCase()) ?? false)
         const matchesStatus = statusFilter === "all" || inst.status === statusFilter
         const matchesType = typeFilter === "all" || inst.assetType === typeFilter
-        return matchesSearch && matchesStatus && matchesType
+        return matchesStatus && matchesType
     })
+
+    // Handle search with debounce effect
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+        setPage(1)
+    }
 
     // Loading state
     if (isLoading) {
@@ -387,8 +394,8 @@ export default function InstrumentDatabasePage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari instrumen..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -530,6 +537,18 @@ export default function InstrumentDatabasePage() {
                     <Microscope className="h-12 w-12 text-muted-foreground/50 mb-4" />
                     <p className="text-muted-foreground">Tidak ada instrumen ditemukan</p>
                 </div>
+            )}
+
+            {/* Pagination */}
+            {pagination.totalCount > 0 && (
+                <Pagination
+                    currentPage={pagination.page}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
             )}
 
             {/* Delete Confirmation Dialog */}

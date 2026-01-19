@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -35,6 +35,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { Plus, Search, FlaskConical, Eye, Edit, Trash2, Loader2, Upload, X } from "lucide-react"
 import { StockStatus } from "@/types"
+import { useFetchPaginated } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 const statusConfig: Record<StockStatus, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
     available: { label: "Tersedia", variant: "default" },
@@ -69,14 +71,11 @@ const initialFormData = {
 
 export default function ReagentsPage() {
     const router = useRouter()
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-    const [reagents, setReagents] = useState<Reagent[]>([])
-    const [isLoading, setIsLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
     const [editingReagent, setEditingReagent] = useState<Reagent | null>(null)
     const [deletingReagent, setDeletingReagent] = useState<Reagent | null>(null)
 
@@ -87,22 +86,14 @@ export default function ReagentsPage() {
     const [isUploading, setIsUploading] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
-    useEffect(() => {
-        fetchReagents()
-    }, [])
+    // Fetch reagents with pagination
+    const { data: reagents, pagination, isLoading, error, setPage, setSearch, refetch } = useFetchPaginated<Reagent>("/api/inventory/reagents")
 
-    const fetchReagents = async () => {
-        setIsLoading(true)
-        try {
-            const response = await fetch("/api/inventory/reagents")
-            if (!response.ok) throw new Error("Gagal mengambil data")
-            const data = await response.json()
-            setReagents(data.reagents || [])
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Terjadi kesalahan")
-        } finally {
-            setIsLoading(false)
-        }
+    // Handle search change
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+        setPage(1)
     }
 
     const resetForm = () => {
@@ -169,7 +160,7 @@ export default function ReagentsPage() {
             if (!response.ok) throw new Error("Gagal menambah reagen")
             setIsAddDialogOpen(false)
             resetForm()
-            fetchReagents()
+            refetch()
         } catch (err) {
             console.error(err)
         } finally {
@@ -209,7 +200,7 @@ export default function ReagentsPage() {
             setIsEditDialogOpen(false)
             setEditingReagent(null)
             resetForm()
-            fetchReagents()
+            refetch()
         } catch (err) {
             console.error(err)
         } finally {
@@ -234,7 +225,7 @@ export default function ReagentsPage() {
             if (!response.ok) throw new Error("Gagal menghapus reagen")
             setIsDeleteDialogOpen(false)
             setDeletingReagent(null)
-            fetchReagents()
+            refetch()
         } catch (err) {
             console.error(err)
         } finally {
@@ -242,11 +233,12 @@ export default function ReagentsPage() {
         }
     }
 
-    const filteredReagents = reagents.filter((reagent) => {
-        const matchesSearch = reagent.reagentName.toLowerCase().includes(search.toLowerCase()) ||
-            (reagent.casNumber?.includes(search) ?? false)
+    const allReagents = reagents || []
+
+    // Client-side filtering for status only (search is handled server-side)
+    const filteredReagents = allReagents.filter((reagent) => {
         const matchesStatus = statusFilter === "all" || reagent.status === statusFilter
-        return matchesSearch && matchesStatus
+        return matchesStatus
     })
 
     // Form fields JSX - inlined to prevent focus loss on re-render
@@ -394,7 +386,7 @@ export default function ReagentsPage() {
         return (
             <div className="flex flex-col items-center justify-center py-12 text-center">
                 <p className="text-destructive mb-4">{error}</p>
-                <Button onClick={fetchReagents}>Coba Lagi</Button>
+                <Button onClick={refetch}>Coba Lagi</Button>
             </div>
         )
     }
@@ -506,8 +498,8 @@ export default function ReagentsPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari reagen atau CAS number..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -586,6 +578,18 @@ export default function ReagentsPage() {
                     <FlaskConical className="h-12 w-12 text-muted-foreground/50 mb-4" />
                     <p className="text-muted-foreground">Tidak ada reagen ditemukan</p>
                 </div>
+            )}
+
+            {/* Pagination */}
+            {pagination.totalCount > 0 && (
+                <Pagination
+                    currentPage={pagination.page}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
             )}
         </div>
     )

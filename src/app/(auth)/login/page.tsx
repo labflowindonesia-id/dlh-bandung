@@ -189,7 +189,7 @@ export default function LoginPage() {
                                 Welcome Back
                             </h1>
                             <p className="text-muted-foreground text-base">
-                                Systems for managing inventory and instruments for Labmania Indonesia
+                                Systems for managing inventory and instruments for DLH Bandung
                             </p>
                         </div>
 

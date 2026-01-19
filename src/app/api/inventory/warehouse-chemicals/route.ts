@@ -4,12 +4,18 @@ import { warehouseChemicalService } from '@/lib/services/warehouse-chemical.serv
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
+
+        // Pagination params
+        const page = parseInt(searchParams.get('page') || '1');
+        const limit = parseInt(searchParams.get('limit') || '20');
+        const search = searchParams.get('search') || '';
+
         const status = searchParams.get('status') || undefined;
 
         const chemicals = await warehouseChemicalService.getAll(status);
 
         // Calculate days until expiry for each chemical
-        const chemicalsWithExpiry = chemicals.map(chemical => {
+        let chemicalsWithExpiry = chemicals.map(chemical => {
             const expiredDate = new Date(chemical.expiredDate);
             const today = new Date();
             const diffTime = expiredDate.getTime() - today.getTime();
@@ -21,7 +27,29 @@ export async function GET(request: Request) {
             };
         });
 
-        return NextResponse.json({ data: chemicalsWithExpiry });
+        // Apply search filter
+        if (search) {
+            const searchLower = search.toLowerCase();
+            chemicalsWithExpiry = chemicalsWithExpiry.filter(chem =>
+                chem.name.toLowerCase().includes(searchLower)
+            );
+        }
+
+        // Calculate pagination
+        const totalCount = chemicalsWithExpiry.length;
+        const totalPages = Math.ceil(totalCount / limit);
+        const startIndex = (page - 1) * limit;
+        const paginatedData = chemicalsWithExpiry.slice(startIndex, startIndex + limit);
+
+        return NextResponse.json({
+            data: paginatedData,
+            pagination: {
+                page,
+                limit,
+                totalCount,
+                totalPages,
+            }
+        });
     } catch (error) {
         console.error('Error fetching warehouse chemicals:', error);
         return NextResponse.json(

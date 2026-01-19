@@ -32,7 +32,8 @@ import {
 import { Label } from "@/components/ui/label"
 import { Plus, Search, Package, Eye, Edit, Trash2, Loader2, RefreshCw } from "lucide-react"
 import { StockStatus, ItemCategory } from "@/types"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetch, useFetchPaginated, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface Item {
     id: string
@@ -60,7 +61,7 @@ const categoryConfig: Record<ItemCategory, { label: string; color: string }> = {
 
 export default function ItemsPage() {
     const router = useRouter()
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [categoryFilter, setCategoryFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -87,8 +88,8 @@ export default function ItemsPage() {
         location: "",
     })
 
-    // Fetch items from API
-    const { data, isLoading, error, refetch } = useFetch<{ items: Item[] }>("/api/inventory/items")
+    // Fetch items from API with pagination
+    const { data, pagination, isLoading, error, refetch, setPage, setSearch, currentPage } = useFetchPaginated<Item>("/api/inventory/items")
 
     // Create mutation
     const createMutation = useMutation<Item, typeof formData>(
@@ -155,15 +156,19 @@ export default function ItemsPage() {
         }
     }
 
-    const items = data?.items || []
+    const items = data || []
 
+    // Apply client-side filters only (search is handled by API)
     const filteredItems = items.filter((item) => {
-        const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase()) ||
-            (item.brand?.toLowerCase().includes(search.toLowerCase()) ?? false)
         const matchesStatus = statusFilter === "all" || item.status === statusFilter
         const matchesCategory = categoryFilter === "all" || item.category === categoryFilter
-        return matchesSearch && matchesStatus && matchesCategory
+        return matchesStatus && matchesCategory
     })
+
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+    }
 
     // Loading state
     if (isLoading) {
@@ -309,8 +314,8 @@ export default function ItemsPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari nama atau merek..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -401,6 +406,18 @@ export default function ItemsPage() {
                     <Package className="h-12 w-12 text-muted-foreground/50 mb-4" />
                     <p className="text-muted-foreground">Tidak ada item ditemukan</p>
                 </div>
+            )}
+
+            {/* Pagination */}
+            {pagination && pagination.totalPages > 0 && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
             )}
 
             {/* Edit Dialog */}

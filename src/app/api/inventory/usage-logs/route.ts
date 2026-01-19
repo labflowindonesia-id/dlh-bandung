@@ -6,6 +6,11 @@ import { warehouseItemService } from '@/lib/services/warehouse-item.service';
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url);
+
+        // Pagination params
+        const page = parseInt(searchParams.get('page') || '1');
+        const limit = parseInt(searchParams.get('limit') || '20');
+
         const filters = {
             search: searchParams.get('search') || undefined,
             itemType: searchParams.get('itemType') || undefined,
@@ -14,7 +19,22 @@ export async function GET(request: NextRequest) {
         };
 
         const usageLogs = await usageLogService.getAll(filters);
-        return NextResponse.json({ usageLogs });
+
+        // Calculate pagination
+        const totalCount = usageLogs.length;
+        const totalPages = Math.ceil(totalCount / limit);
+        const startIndex = (page - 1) * limit;
+        const paginatedData = usageLogs.slice(startIndex, startIndex + limit);
+
+        return NextResponse.json({
+            data: paginatedData,
+            pagination: {
+                page,
+                limit,
+                totalCount,
+                totalPages,
+            }
+        });
     } catch (error) {
         console.error('Usage logs GET error:', error);
         return NextResponse.json(

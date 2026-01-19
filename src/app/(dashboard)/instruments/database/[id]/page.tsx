@@ -50,6 +50,7 @@ import {
 } from "lucide-react"
 import { InstrumentStatus } from "@/types"
 import { useFetch, useMutation } from "@/hooks/use-api"
+import { ParameterManager } from "@/components/instruments/parameter-manager"
 
 // Type definitions for API response
 interface CalibrationLog {
@@ -60,6 +61,7 @@ interface CalibrationLog {
     calibratorPhone: string | null
     notes: string | null
     jobReportDocument: string | null
+    uSummaryText: string | null
     createdAt: string
 }
 
@@ -111,7 +113,7 @@ const statusConfig: Record<InstrumentStatus, { label: string; variant: "default"
 const maintenanceTypeConfig: Record<string, { label: string }> = {
     preventive: { label: "Preventif" },
     corrective: { label: "Korektif" },
-    inspection: { label: "Inspeksi" },
+    inspection: { label: "Uji Kinerja" },
 }
 
 // PIC options as specified by user
@@ -416,6 +418,20 @@ export default function InstrumentDetailPage({ params }: { params: Promise<{ id:
                                             </p>
                                         </div>
                                     </div>
+                                    {/* U Terakhir from latest calibration log */}
+                                    {calibrationLogs.length > 0 && calibrationLogs[0].uSummaryText && (
+                                        <div className="flex items-start gap-3">
+                                            <FileText className="h-5 w-5 text-muted-foreground mt-0.5" />
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">U Terakhir (k=2)</p>
+                                                <p className="font-medium text-sm" title={calibrationLogs[0].uSummaryText}>
+                                                    {calibrationLogs[0].uSummaryText.length > 40
+                                                        ? calibrationLogs[0].uSummaryText.substring(0, 40) + "..."
+                                                        : calibrationLogs[0].uSummaryText}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </CardContent>
@@ -444,7 +460,7 @@ export default function InstrumentDetailPage({ params }: { params: Promise<{ id:
                                                 <TableRow>
                                                     <TableHead>Tanggal</TableHead>
                                                     <TableHead>Pengkalibrasi</TableHead>
-                                                    <TableHead>Catatan</TableHead>
+                                                    <TableHead>U (k=2)</TableHead>
                                                     <TableHead>Dokumen</TableHead>
                                                 </TableRow>
                                             </TableHeader>
@@ -453,7 +469,17 @@ export default function InstrumentDetailPage({ params }: { params: Promise<{ id:
                                                     <TableRow key={cal.id}>
                                                         <TableCell>{formatDate(cal.performedDate)}</TableCell>
                                                         <TableCell>{cal.calibratorName || "-"}</TableCell>
-                                                        <TableCell>{cal.notes || "-"}</TableCell>
+                                                        <TableCell className="max-w-[150px]" title={cal.uSummaryText || undefined}>
+                                                            {cal.uSummaryText ? (
+                                                                <span className="text-xs truncate block">
+                                                                    {cal.uSummaryText.length > 25
+                                                                        ? cal.uSummaryText.substring(0, 25) + "..."
+                                                                        : cal.uSummaryText}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="text-muted-foreground">—</span>
+                                                            )}
+                                                        </TableCell>
                                                         <TableCell>
                                                             {cal.jobReportDocument && (
                                                                 <Button variant="ghost" size="sm" asChild>
@@ -553,6 +579,9 @@ export default function InstrumentDetailPage({ params }: { params: Promise<{ id:
                             </div>
                         </CardContent>
                     </Card>
+
+                    {/* Parameter Management */}
+                    <ParameterManager instrumentId={id} />
                 </div>
             </div>
 

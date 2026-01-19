@@ -41,7 +41,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Label } from "@/components/ui/label"
 import { Plus, Search, Users, Edit, Trash2, Loader2, RefreshCw, Shield } from "lucide-react"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetchPaginated, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface User {
     id: string
@@ -61,7 +62,7 @@ const roleConfig: Record<UserRole, { label: string; variant: "default" | "second
 }
 
 export default function AdminUsersPage() {
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
@@ -82,8 +83,8 @@ export default function AdminUsersPage() {
         role: "analyst" as UserRole,
     })
 
-    // Fetch users from API
-    const { data, isLoading, error, refetch } = useFetch<{ users: User[] }>("/api/admin/users")
+    // Fetch users from API with pagination
+    const { data, pagination, isLoading, error, setPage, setSearch, refetch } = useFetchPaginated<User>("/api/admin/users")
 
     // Create mutation
     const createMutation = useMutation<User, typeof createForm>(
@@ -124,14 +125,17 @@ export default function AdminUsersPage() {
         }
     )
 
-    const users = data?.users || []
+    const users = data || []
 
-    const filteredUsers = users.filter((user) => {
-        const matchesSearch =
-            user.username.toLowerCase().includes(search.toLowerCase()) ||
-            user.fullName.toLowerCase().includes(search.toLowerCase())
-        return matchesSearch
-    })
+    // No client-side search filtering needed - handled by server
+    const filteredUsers = users
+
+    // Handle search change
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+        setPage(1)
+    }
 
     const handleCreate = async () => {
         if (!createForm.username || !createForm.password || !createForm.fullName) return
@@ -326,8 +330,8 @@ export default function AdminUsersPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari user..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -396,6 +400,18 @@ export default function AdminUsersPage() {
                     </Table>
                 </CardContent>
             </Card>
+
+            {/* Pagination */}
+            {pagination.totalCount > 0 && (
+                <Pagination
+                    currentPage={pagination.page}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
+            )}
 
             {/* Edit Dialog */}
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>

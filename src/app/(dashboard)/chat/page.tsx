@@ -32,7 +32,7 @@ function generateUUID(): string {
 }
 
 // Session ID key for sessionStorage
-const CHAT_SESSION_ID_KEY = 'labmania_chat_session_id';
+const CHAT_SESSION_ID_KEY = 'dlh_bandung_chat_session_id';
 
 interface Message {
     id: string

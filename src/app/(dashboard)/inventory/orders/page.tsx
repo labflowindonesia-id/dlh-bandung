@@ -42,7 +42,8 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { OrderStatus } from "@/types"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetch, useFetchPaginated, useMutation } from "@/hooks/use-api"
+import { Pagination } from "@/components/ui/pagination"
 
 interface OrderItem {
     id: string
@@ -75,7 +76,7 @@ const statusConfig: Record<OrderStatus, { label: string; variant: "default" | "s
 }
 
 export default function OrdersPage() {
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [newOrderItems, setNewOrderItems] = useState("")
@@ -94,8 +95,8 @@ export default function OrdersPage() {
         setExpandedOrders(newExpanded)
     }
 
-    // Fetch orders from API
-    const { data: orders, isLoading, error, refetch } = useFetch<Order[]>("/api/inventory/orders")
+    // Fetch orders from API with pagination
+    const { data: orders, pagination, isLoading, error, refetch, setPage, setSearch, currentPage } = useFetchPaginated<Order>("/api/inventory/orders")
 
     // Mutations
     const createOrder = useMutation<Order, { items: { itemName: string; quantity: number }[]; notes?: string }>(
@@ -168,13 +169,16 @@ export default function OrdersPage() {
         }
     }
 
+    // Apply client-side status filter only (search is handled by API)
     const filteredOrders = (orders || []).filter((order) => {
-        const orderedByName = order.orderedByUser?.fullName || ""
-        const matchesSearch = order.orderNumber.toLowerCase().includes(search.toLowerCase()) ||
-            orderedByName.toLowerCase().includes(search.toLowerCase())
         const matchesStatus = statusFilter === "all" || order.status === statusFilter
-        return matchesSearch && matchesStatus
+        return matchesStatus
     })
+
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+    }
 
     // Loading state
     if (isLoading) {
@@ -267,8 +271,8 @@ export default function OrdersPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari nomor order atau nama..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -387,6 +391,18 @@ export default function OrdersPage() {
                     <ShoppingCart className="h-12 w-12 text-muted-foreground/50 mb-4" />
                     <p className="text-muted-foreground">Tidak ada pesanan ditemukan</p>
                 </div>
+            )}
+
+            {/* Pagination */}
+            {pagination && pagination.totalPages > 0 && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
             )}
 
             {/* Delete Confirmation Dialog */}

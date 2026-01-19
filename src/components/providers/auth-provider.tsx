@@ -18,7 +18,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const SESSION_CACHE_KEY = 'labmania_session_cache';
+const SESSION_CACHE_KEY = 'dlh_bandung_session_cache';
 const SESSION_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 interface CachedSession {

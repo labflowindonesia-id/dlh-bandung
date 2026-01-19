@@ -40,8 +40,9 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { useFetch, useMutation } from "@/hooks/use-api"
+import { useFetch, useFetchPaginated, useMutation } from "@/hooks/use-api"
 import { useAuth } from "@/components/providers/auth-provider"
+import { Pagination } from "@/components/ui/pagination"
 
 interface UsageLog {
     id: string
@@ -82,7 +83,7 @@ const itemTypeConfig: Record<string, { label: string; color: string }> = {
 
 export default function UsageLogsPage() {
     const { user } = useAuth()
-    const [search, setSearch] = useState("")
+    const [searchValue, setSearchValue] = useState("")
     const [typeFilter, setTypeFilter] = useState<string>("all")
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -191,8 +192,8 @@ export default function UsageLogsPage() {
         })
     }
 
-    // Fetch usage logs from API
-    const { data, isLoading, error, refetch } = useFetch<{ usageLogs: UsageLog[] }>("/api/inventory/usage-logs")
+    // Fetch usage logs from API with pagination
+    const { data, pagination, isLoading, error, refetch, setPage, setSearch, currentPage } = useFetchPaginated<UsageLog>("/api/inventory/usage-logs")
 
     // Create mutation
     const createMutation = useMutation<UsageLog, typeof formData & { userId?: string }>(
@@ -240,14 +241,18 @@ export default function UsageLogsPage() {
         }
     }
 
-    const usageLogs = data?.usageLogs || []
+    const usageLogs = data || []
 
+    // Apply client-side type filter only (search is handled by API)
     const filteredLogs = usageLogs.filter((log) => {
-        const matchesSearch = log.usageItem.toLowerCase().includes(search.toLowerCase()) ||
-            (log.user?.fullName?.toLowerCase().includes(search.toLowerCase()) ?? false)
         const matchesType = typeFilter === "all" || log.itemType === typeFilter
-        return matchesSearch && matchesType
+        return matchesType
     })
+
+    const handleSearchChange = (value: string) => {
+        setSearchValue(value)
+        setSearch(value)
+    }
 
     // Loading state
     if (isLoading) {
@@ -417,8 +422,8 @@ export default function UsageLogsPage() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="Cari item atau pengguna..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        value={searchValue}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-9"
                     />
                 </div>
@@ -485,6 +490,18 @@ export default function UsageLogsPage() {
                     <ClipboardList className="h-12 w-12 text-muted-foreground/50 mb-4" />
                     <p className="text-muted-foreground">Tidak ada log ditemukan</p>
                 </div>
+            )}
+
+            {/* Pagination */}
+            {pagination && pagination.totalPages > 0 && (
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={pagination.totalPages}
+                    totalItems={pagination.totalCount}
+                    itemsPerPage={pagination.limit}
+                    onPageChange={setPage}
+                    isLoading={isLoading}
+                />
             )}
 
             {/* Delete Confirmation Dialog */}
